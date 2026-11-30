@@ -1,6 +1,6 @@
 ## astrbot_plugin_b-
 
-> AstrBot 插件：让 AI 在后台刷 B 站推荐流、理解视频内容、整理知识库、回复评论与私信，并支持独立 CLI 运行。
+> AstrBot 插件：让 AI 在后台刷 B 站推荐流、理解视频内容、整理知识库、回复评论与私信。
 
 - 版本：见 `metadata.yaml` 的 `version`（代码侧对应 `main.py` 的 `PLUGIN_VERSION`）
 - 许可证：MIT
@@ -175,13 +175,7 @@ git clone https://github.com/mjy1113451/astrbot_plugin_b-.git
 
 升级前先停止插件及 CLI，并备份旧数据和目标目录。**不会自动扫描 home、源码目录或兄弟项目，不会自动导入 Cookie/API Key，也不会反向复制回安装目录。**
 
-首次使用新数据根前，可在终端明确指定**一个旧数据根**（其内包含 `Data/` 或 `KnowledgeBase/` 等目录），并将 `BILI_USER_DATA_DIR` 设为目标插件数据根：
-
-```bash
-# Git Bash / Linux / macOS 示例；请替换为自己的绝对路径。
-BILI_USER_DATA_DIR="/absolute/AstrBot/data/plugin_data/astrbot_plugin_bilibili_learning_bot" \
-  python main.py --migrate-data "/absolute/old/BiliLearn"
-```
+首次使用新数据根前，可将 `BILI_USER_DATA_DIR` 设为目标插件数据根，并通过 `core.user_data.migrate_legacy_data(source)` 编程迁移一个旧数据根（其内包含 `Data/` 或 `KnowledgeBase/` 等目录）；本插件不再提供 `python main.py --migrate-data` 命令行入口。
 
 迁移仅复制固定名单内的用户数据；不覆盖已有文件、不跟随链接、不删除源文件。若目标已有账号、配置或密钥文件，整次迁移会拒绝，避免混合不同账号；因此应在首次 `/bili_start` 或其它业务命令创建配置前完成。旧版 home 私有数据与源码产物分属两个根时，请保持原备份，人工核对后将需要的知识库/导出复制到目标对应子目录，**不要合并不同来源的凭据或删除目标配置以绕过保护**。已有目标配置时应人工审阅迁移，不提供自动字段合并。
 
@@ -219,7 +213,7 @@ BILI_USER_DATA_DIR="/absolute/AstrBot/data/plugin_data/astrbot_plugin_bilibili_l
 
 ```
 astrbot_plugin_b--main/
-├── main.py                 # 插件入口：指令注册、依赖预检、CLI 入口
+├── main.py                 # 插件入口：指令注册、依赖预检
 ├── _conf_schema.json       # AstrBot 面板配置 schema
 ├── metadata.yaml           # 插件元信息（版本 / 兼容范围 / 平台）
 ├── requirements.txt        # 插件专属依赖
@@ -252,8 +246,6 @@ python -m unittest discover -s tests -v
 ```bash
 python -B tests/smoke_runtime_imports.py plugin missing
 python -B tests/smoke_runtime_imports.py plugin existing
-python -B tests/smoke_runtime_imports.py standalone missing
-python -B tests/smoke_runtime_imports.py standalone existing
 ```
 
 此冒烟脚本不由仅测试依赖的 unittest 自动发现；它还验证显式初始化能正常创建所选 profile，并保持已导入的配置字典引用。
@@ -305,13 +297,13 @@ API Key、Cookie 等凭据仅保存在本地，请勿公开分享。
 
 ## English
 
-**Bilibili Learning Bot for AstrBot** — an AI that browses Bilibili's recommendation feed, understands videos, organizes a knowledge base, replies to comments and DMs, and can also run standalone from the CLI.
+**Bilibili Learning Bot for AstrBot** — an AI that browses Bilibili's recommendation feed, understands videos, organizes a knowledge base, and replies to comments and DMs.
 
 - Version is defined in `metadata.yaml` (`version`) and mirrored by `PLUGIN_VERSION` in `main.py`; MIT license, requires AstrBot `>=4.29.1,<5`.
 - Commands: `/bili_start`, `/bili_stop`, `/bili_status`, `/bili_analyze`, `/bili_up_learn`, `/bili_video2html`, `/bili_kb_*`, `/bili_asr`, `/bili_quiet`, `/bili_vision`, `/bili_fast`, `/bili_interest`, `/bili_comment`, `/bili_export`, `/bili_import`, `/bili_reset`, `/bili_login`.
 - In plugin mode, all private data and generated artifacts live below AstrBot's `data/plugin_data/astrbot_plugin_bilibili_learning_bot/`, obtained via `StarTools`; global `BILI_USER_DATA_DIR` is ignored. Standalone CLI keeps its own `%LOCALAPPDATA%\BiliLearn` profile (or explicit `BILI_USER_DATA_DIR`). Relative export paths stay inside that profile.
 - Importing `core.config` / `cli.app` is read-only: missing profiles use in-memory defaults without creating directories, config files or cipher keys. Plugin learning/analysis commands explicitly initialize their profile; standalone CLI initializes at menu startup. Embedding callers can invoke `core.config.initialize_config()` explicitly. Terminal setup also runs only when the CLI is used, not when imported.
-- Legacy data is never discovered or imported automatically. Before initializing a new target, stop all workers, back up both locations, explicitly set `BILI_USER_DATA_DIR` to the target and run `python main.py --migrate-data /absolute/legacy/root`. Only allowlisted data is copied, without overwriting, following links or deleting the source. An existing account/config/key in the target rejects the migration; do not merge unrelated credentials.
+- Legacy data is never discovered or imported automatically. Before initializing a new target, stop all workers, back up both locations, explicitly set `BILI_USER_DATA_DIR` to the target and invoke `core.user_data.migrate_legacy_data(source)` programmatically (the `python main.py --migrate-data` CLI entry has been removed). Only allowlisted data is copied, without overwriting, following links or deleting the source. An existing account/config/key in the target rejects the migration; do not merge unrelated credentials.
 - Plugin diagnostics use AstrBot's logger without terminal animation, interactive menus or browser/preview-server startup. AI calls are asynchronous; short-link and download operations run in threads with finite I/O timeouts/retries. Cancelling their await does not terminate an already-running thread or enforce a hard total deadline.
 - Plugin panel settings take effect only when `use_astrbot_config` is enabled and the relevant groups are listed in `apply_sections`.
 - For installation dependency conflicts, verify that `metadata.yaml` and `main.py` report the same version as the installed package and that `requirements.txt` does not redeclare core-provided packages.
@@ -320,7 +312,7 @@ API Key、Cookie 等凭据仅保存在本地，请勿公开分享。
 ### FAQ / Troubleshooting
 
 **Q: Does `No module named cli` mean I should install `cli` or `utils`?**
-No. It indicates an internal module-path or incomplete-source problem, not a missing same-named PyPI dependency. **Do not run `pip install cli` or `pip install utils`.** The issue #39 fix uses package-relative imports and restores necessary `utils/` modules, while preserving the private-namespace bootstrap for `python main.py` without adding the plugin directory to `sys.path`. Update the complete source; do not work around this by changing `PYTHONPATH`.
+No. It indicates an internal module-path or incomplete-source problem, not a missing same-named PyPI dependency. **Do not run `pip install cli` or `pip install utils`.** The issue #39 fix uses package-relative imports and restores necessary `utils/` modules without adding the plugin directory to `sys.path`. Update the complete source; do not work around this by changing `PYTHONPATH`.
 
 **Q: Do logs showing `3.1.2` prove a cache problem?**
 No. In the **actual installation directory** identified by the logs, compare `main.py`'s `PLUGIN_VERSION` with `metadata.yaml`'s `version`, and verify the commit SHA and download source (repository, branch or archive URL). Use that evidence to distinguish an old package, a source mismatch or caching; the version log alone is insufficient.
