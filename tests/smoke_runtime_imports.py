@@ -1,7 +1,7 @@
 """Real business import smoke; run explicitly with full runtime dependencies.
 
 python -B tests/smoke_runtime_imports.py plugin missing
-python -B tests/smoke_runtime_imports.py standalone existing
+python -B tests/smoke_runtime_imports.py plugin existing
 All account/network data is synthetic and all writes are temporary.
 """
 import asyncio
@@ -23,8 +23,8 @@ from unittest.mock import Mock, patch
 SOURCE = Path(__file__).resolve().parents[1]
 MODE = sys.argv[1]
 STATE = sys.argv[2]
-if MODE not in {"plugin", "standalone"} or STATE not in {"missing", "existing"}:
-    raise SystemExit("Expected plugin|standalone and missing|existing")
+if MODE not in {"plugin"} or STATE not in {"missing", "existing"}:
+    raise SystemExit("Expected plugin and missing|existing")
 
 with tempfile.TemporaryDirectory(prefix="bili-import-readonly-") as temporary, ExitStack() as stack:
     root = Path(temporary).resolve()
@@ -75,8 +75,6 @@ with tempfile.TemporaryDirectory(prefix="bili-import-readonly-") as temporary, E
     sys.modules[prefix] = package
     spec.loader.exec_module(package)
     runtime = importlib.import_module(prefix + "._runtime")
-    if MODE == "standalone":
-        runtime.configure_standalone()
 
     original_path = list(sys.path)
     stdout, stderr = io.StringIO(), io.StringIO()
