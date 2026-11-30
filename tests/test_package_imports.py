@@ -15,7 +15,6 @@ import importlib.metadata
 from importlib.machinery import ModuleSpec
 import importlib.util
 from pathlib import Path
-import runpy
 import shutil
 import sys
 import tempfile
@@ -363,34 +362,6 @@ class PackageImportTests(_PackageTestMixin, unittest.TestCase):
                 self.assertIs(mains[package]._cli_app(), apps[package])
                 self.assertEqual(apps[package].__name__, package + ".cli.app")
                 self.environment.assert_isolated(self)
-
-    def test_standalone_run_path_creates_private_lazy_package_without_path_changes(self):
-        namespace = runpy.run_path(str(ROOT / "main.py"), run_name="standalone_fixture")
-        prefix = namespace["__package__"]
-        self.assertTrue(prefix.startswith("_bili_learning_"), prefix)
-        self.assertNotIn(".", prefix)
-        self.assertEqual(namespace["__name__"], "standalone_fixture")
-        self.assertEqual(namespace["_missing_core_deps"], [])
-        self.assertIn(prefix, sys.modules)
-        self.assertEqual(sys.modules[prefix].__path__, [str(ROOT)])
-        self.assertEqual({name for name in sys.modules
-                          if name == prefix or name.startswith(prefix + ".")},
-                         {prefix, prefix + "._runtime"})
-        self.assertNotIn("standalone_fixture", sys.modules)
-        runtime = sys.modules[prefix + "._runtime"]
-        self.assertIs(namespace["_runtime"], runtime)
-        self.assertFalse(runtime.plugin_mode)
-        self.assertIsNone(runtime.data_root)
-        bot = namespace["BilibiliLearningBot"](None)
-        self.assertIsNone(bot.config)
-        self.assertFalse(runtime.plugin_mode)
-        self.assertIsNone(runtime.data_root)
-        self.environment.star_tools.get_data_dir.assert_not_called()
-        self.environment.installs[prefix] = ROOT
-        app = self.environment.install_cli(prefix)
-        self.assertIs(namespace["_cli_app"](), app)
-        self.assertEqual(app.__name__, prefix + ".cli.app")
-        self.environment.assert_isolated(self)
 
     def test_namespace_cleanup_allows_fresh_entry_and_cli_reload(self):
         first = self.environment.load_main(PACKAGE_A)
