@@ -710,19 +710,3 @@ def configure_monitor_cli():
             continue
         if save_monitor_config(cfg):
             print(f"{Fore.GREEN}监听配置已保存。{Style.RESET_ALL}")
-
-
-if __name__ == "__main__" and not _runtime.plugin_mode:
-    print(f"{Fore.CYAN}{'='*60}{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}  📡 实时监听模式{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}  不刷视频 · 专盯私信+评论 · 实时AI回复{Style.RESET_ALL}")
-    print(f"{Fore.CYAN}{'='*60}{Style.RESET_ALL}")
-    
-    try:
-        asyncio.run(main())
-    except KeyboardInterrupt:
-        print(f"\n{Fore.YELLOW}📡 监听模式已中断{Style.RESET_ALL}")
-    except Exception as e:
-        log_exception("监听异常", e)
-    finally:
-        _release_bot_lock()
