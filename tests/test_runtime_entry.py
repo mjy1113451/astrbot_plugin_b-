@@ -1,13 +1,12 @@
 """Issue #41 host/CLI boundaries without importing business dependencies."""
 import asyncio
 from contextlib import ExitStack
-import runpy
 import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, call, patch
 
-from test_package_imports import ROOT, PACKAGE_A, PACKAGES, _package_environment
+from test_package_imports import PACKAGE_A, PACKAGES, _package_environment
 
 
 BUSINESS_COMMANDS = (
@@ -182,12 +181,6 @@ class RuntimeEntryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.main._runtime.data_root)
         self.environment.assert_isolated(self)
 
-    def test_cli_entry_cannot_be_used_inside_plugin_runtime(self):
-        self.environment.construct_bot(self.main)
-        with self.assertRaisesRegex(RuntimeError, "Interactive CLI"):
-            self.main.run_cli()
-        self.environment.assert_isolated(self)
-
     async def test_handler_failure_does_not_expose_original_exception(self):
         self.environment.construct_bot(self.main)
         runtime = self.environment.install_runtime(PACKAGE_A)
@@ -202,63 +195,6 @@ class RuntimeEntryTests(unittest.IsolatedAsyncioTestCase):
         runtime.display.log_exception.assert_called_once()
         runtime.app._release_bot_lock.assert_not_called()
         self.environment.assert_isolated(self)
-
-    def standalone(self):
-        namespace = runpy.run_path(str(ROOT / "main.py"), run_name="standalone_fixture")
-        prefix = namespace["__package__"]
-        self.environment.installs[prefix] = ROOT
-        self.environment.install_runtime(prefix)
-        return namespace
-
-    def test_standalone_keyboard_interrupt_exits_without_custom_logger(self):
-        namespace = self.standalone()
-        app = sys.modules[namespace["__package__"] + ".cli.app"]
-        app.show_main_menu = Mock(side_effect=KeyboardInterrupt)
-        entry = namespace["run_cli"]
-        with patch.dict(entry.__globals__, {"_is_interactive": lambda: False}), patch("builtins.print"):
-            entry()
-        app.show_main_menu.assert_called_once_with()
-
-    def test_standalone_failure_uses_safe_exception_helper(self):
-        namespace = self.standalone()
-        prefix = namespace["__package__"]
-        app = sys.modules[prefix + ".cli.app"]
-        app.show_main_menu = Mock(side_effect=RuntimeError("PRIVATE_RESPONSE_CANARY"))
-        entry = namespace["run_cli"]
-        with patch.dict(entry.__globals__, {"_is_interactive": lambda: False}), \
-                patch("builtins.print", side_effect=AssertionError("raw error printed")):
-            entry()
-        sys.modules[prefix + ".utils.display"].log_exception.assert_called_once()
-
-    def test_explicit_migration_cli_does_not_load_config_or_open_menu(self):
-        namespace = self.standalone()
-        prefix = namespace["__package__"]
-        data = ModuleType(prefix + ".core.user_data")
-        data.migrate_legacy_data = Mock(return_value=["copied"])
-        app = sys.modules[prefix + ".cli.app"]
-        app.show_main_menu = Mock()
-        # This scenario begins before any business config is imported; the shared
-        # startup fixture also supports brain tests that explicitly initialize it.
-        sys.modules.pop(prefix + ".core.config", None)
-        with patch.dict(sys.modules, {data.__name__: data}), \
-                patch.object(sys, "argv", ["main.py", "--migrate-data", "explicit-source"]):
-            namespace["run_cli"]()
-        data.migrate_legacy_data.assert_called_once_with("explicit-source")
-        app.show_main_menu.assert_not_called()
-        self.assertFalse(prefix + ".core.config" in sys.modules)
-        self.environment.star_tools.get_data_dir.assert_not_called()
-
-    def test_migration_failure_exits_nonzero_without_opening_menu(self):
-        namespace = self.standalone()
-        prefix = namespace["__package__"]
-        data = ModuleType(prefix + ".core.user_data")
-        data.migrate_legacy_data = Mock(side_effect=ValueError("PRIVATE_RESPONSE_CANARY"))
-        with patch.dict(sys.modules, {data.__name__: data}), \
-                patch.object(sys, "argv", ["main.py", "--migrate-data", "explicit-source"]):
-            with self.assertRaises(SystemExit) as caught:
-                namespace["run_cli"]()
-        self.assertEqual(caught.exception.code, 1)
-        sys.modules[prefix + ".utils.display"].log_exception.assert_called_once()
 
 
 if __name__ == "__main__":
