@@ -25,7 +25,6 @@ import sys
 from importlib import metadata as importlib_metadata
 
 # 仅作为 AstrBot 插件加载；不再支持以脚本方式独立运行。
-_standalone_entry = not __package__ or __name__ == "__main__"
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
@@ -250,10 +249,9 @@ class BilibiliLearningBot(Star):
 
     def __init__(self, context: Context, config=None):
         super().__init__(context)
-        if not _standalone_entry:
-            from astrbot.api.star import StarTools
+        from astrbot.api.star import StarTools
 
-            _runtime.configure_plugin(StarTools.get_data_dir(_runtime.PLUGIN_NAME))
+        _runtime.configure_plugin(StarTools.get_data_dir(_runtime.PLUGIN_NAME))
         self.config = config
         runtime = getattr(_runtime, "brain_runtime", None)
         if runtime is None or runtime.closed:
