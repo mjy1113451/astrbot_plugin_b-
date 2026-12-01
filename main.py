@@ -5,12 +5,9 @@ AstrBot 通过 metadata.yaml 自动识别本插件，无需 @register 装饰器�
 插件类 BilibiliLearningBot(Star) 会被 AstrBot 的 PluginManager
 扫描并加载（参考 astrbot.core.star.star_manager.PluginManager）。
 
-运行时区分：
-
-- 被 AstrBot 加载：仅 BilibiliLearningBot 会被实例化，if __name__ == "__main__"
-  分支不会执行。
-- 直接 python main.py 运行：走 _run_cli_main() 进入 CLI 主菜单。
-- 测试：tests/test_cli_exit.py 调用 main_module.run_cli()。
+本模块仅作为 AstrBot 插件加载，不再支持以 ``python main.py`` 方式在终端
+独立运行：独立运行入口（``__main__`` 块、CLI 主菜单与 standalone 引导）
+已移除，所有交互式能力仅在插件宿主提供的终端环境中按需暴露。
 
 设计约束（修复 issue #17）：
 
@@ -27,31 +24,14 @@ import asyncio
 import sys
 from importlib import metadata as importlib_metadata
 
+# 仅作为 AstrBot 插件加载；不再支持以脚本方式独立运行。
 _standalone_entry = not __package__ or __name__ == "__main__"
-if not __package__:
-    import hashlib
-    import importlib.util
-    from pathlib import Path
-
-    _root = Path(__file__).resolve().parent
-    _package_name = "_bili_learning_" + hashlib.sha256(str(_root).encode()).hexdigest()[:16]
-    if _package_name not in sys.modules:
-        _spec = importlib.util.spec_from_file_location(
-            _package_name, _root / "__init__.py", submodule_search_locations=[str(_root)]
-        )
-        _package = importlib.util.module_from_spec(_spec)
-        sys.modules[_package_name] = _package
-        _spec.loader.exec_module(_package)
-    __package__ = _package_name
 
 from astrbot.api import logger
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.star import Context, Star
 
 from . import _runtime
-
-if _standalone_entry:
-    _runtime.configure_standalone()
 
 # 插件版本的代码侧唯一来源，必须与 metadata.yaml 的 version 保持一致。
 # 其它位置（CLI 横幅、文档、依赖清单）不再硬编码版本号，升级时只改这里和
@@ -420,8 +400,8 @@ class BilibiliLearningBot(Star):
         """登录 B站（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ B站登录需要扫码 / 输入验证码，请在服务器终端运行 python main.py "
-                "完成登录。"
+                "ℹ️ B站登录需要扫码 / 输入验证码，交互式登录仅在终端环境可用，"
+                "当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -474,7 +454,7 @@ class BilibiliLearningBot(Star):
     async def kb_revisit(self, event: AstrMessageEvent):
         """重温知识库（需要终端确认）。"""
         if not _is_interactive():
-            yield event.plain_result("ℹ️ 知识库重温需要交互选择，请在独立 CLI 的知识库菜单中操作。")
+            yield event.plain_result("ℹ️ 知识库重温需要交互选择，该功能为交互式 CLI 操作，当前环境不支持。")
             return
         try:
             from .knowledge.revisit import revisit_knowledge_base_menu
@@ -490,7 +470,7 @@ class BilibiliLearningBot(Star):
     async def kb_organize(self, event: AstrMessageEvent):
         """整理知识库（需要终端确认）。"""
         if not _is_interactive():
-            yield event.plain_result("ℹ️ 知识库整理需要确认变更，请在独立 CLI 的知识库菜单中操作。")
+            yield event.plain_result("ℹ️ 知识库整理需要确认变更，该功能为交互式 CLI 操作，当前环境不支持。")
             return
         try:
             from .knowledge.organize import organize_knowledge_base
@@ -507,7 +487,7 @@ class BilibiliLearningBot(Star):
         """自定义知识管理（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 自定义知识管理是交互式菜单，请在服务器终端运行 python main.py 后进入该菜单。"
+                "ℹ️ 自定义知识管理是交互式终端菜单，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -680,8 +660,7 @@ class BilibiliLearningBot(Star):
         """兴趣设置（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 兴趣设置是交互式菜单，请在服务器终端运行 python main.py "
-                "修改兴趣关键词。"
+                "ℹ️ 兴趣设置是交互式终端菜单，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -697,8 +676,7 @@ class BilibiliLearningBot(Star):
         """评论设置（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 评论设置是交互式菜单，请在服务器终端运行 python main.py "
-                "修改评论相关配置。"
+                "ℹ️ 评论设置是交互式终端菜单，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -714,7 +692,7 @@ class BilibiliLearningBot(Star):
         """导出配置（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 导出配置是交互式流程，请在服务器终端运行 python main.py 后使用导出功能。"
+                "ℹ️ 导出配置是交互式终端流程，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -730,7 +708,7 @@ class BilibiliLearningBot(Star):
         """导入配置（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 导入配置是交互式流程，请在服务器终端运行 python main.py 后使用导入功能。"
+                "ℹ️ 导入配置是交互式终端流程，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -746,7 +724,7 @@ class BilibiliLearningBot(Star):
         """恢复出厂设置（仅交互式终端可用）。"""
         if not _is_interactive():
             yield event.plain_result(
-                "ℹ️ 恢复出厂设置会逐个确认删除项，必须在服务器终端运行 python main.py 后操作。"
+                "ℹ️ 恢复出厂设置会逐个确认删除项，属交互式终端操作，当前 AstrBot 插件环境不支持。"
             )
             return
         try:
@@ -767,57 +745,3 @@ class BilibiliLearningBot(Star):
             yield event.plain_result("机器人主循环: 停止中，正在等待当前实例的受管任务收尾。")
         else:
             yield event.plain_result("机器人主循环: 运行中，由当前插件实例管理。")
-
-
-def _run_cli_main() -> None:
-    """CLI 入口，供 python main.py 直接调用以及 tests/test_cli_exit.py 注入测试。
-
-    AstrBot 通过 metadata.yaml + class Plugin(Star) 自动识别插件，不依赖 @register
-    装饰器（@register_star 在上游 astrbot/core/star/register/star.py 已标记为 deprecated）。
-    因此 main.py 在被 AstrBot 加载时仅需导出 class BilibiliLearningBot(Star)；
-    本函数仅用于 CLI / 桌面 / 测试场景。
-    """
-    if _runtime.plugin_mode:
-        raise RuntimeError("Interactive CLI is not available inside the AstrBot plugin")
-    if "--migrate-data" in sys.argv[1:]:
-        import argparse
-
-        parser = argparse.ArgumentParser(description="单向导入明确选定的旧数据目录")
-        parser.add_argument("--migrate-data", required=True, metavar="SOURCE")
-        args = parser.parse_args()
-        try:
-            from .core.user_data import migrate_legacy_data
-            from .utils.display import log
-
-            copied = migrate_legacy_data(args.migrate_data)
-            log(f"旧数据导入完成，新增 {len(copied)} 个文件；未覆盖目标或删除源文件", "INFO")
-        except Exception as exc:
-            _log_exception("旧数据导入", exc)
-            raise SystemExit(1) from None
-        return
-
-    # 与 CLI 入口行为保持一致：先打印免责声明，再走主菜单。
-    # 非 TTY（管道/重定向/Docker）下读 stdin 会阻塞或直接 EOF，跳过确认。
-    if _is_interactive():
-        try:
-            _cli_app()._disclaimer_confirm()
-        except Exception:
-            pass
-
-    while True:
-        try:
-            _cli_app().show_main_menu()
-        except (KeyboardInterrupt, EOFError):
-            print("\n[EXIT] 已取消，程序已退出")
-            return
-        except Exception as exc:
-            _log_exception("主菜单运行", exc)
-            return
-
-
-# 兼容旧测试导入：tests/test_cli_exit.py 使用 main_module.run_cli()。
-run_cli = _run_cli_main
-
-
-if __name__ == "__main__":
-    _run_cli_main()

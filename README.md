@@ -1,6 +1,6 @@
 ## astrbot_plugin_b-
 
-> AstrBot 插件：让 AI 在后台刷 B 站推荐流、理解视频内容、整理知识库、回复评论与私信，并支持独立 CLI 运行。
+> AstrBot 插件：让 AI 在后台刷 B 站推荐流、理解视频内容、整理知识库、回复评论与私信。
 
 - 版本：见 `metadata.yaml` 的 `version`（代码侧对应 `main.py` 的 `PLUGIN_VERSION`）
 - 许可证：MIT
@@ -157,7 +157,7 @@ git clone https://github.com/mjy1113451/astrbot_plugin_b-.git
 
 ### 数据存放位置
 
-**AstrBot 插件模式**通过 `StarTools.get_data_dir("astrbot_plugin_bilibili_learning_bot")` 绑定数据根，通常为 `AstrBot/data/plugin_data/astrbot_plugin_bilibili_learning_bot/`。绑定发生在业务模块导入前；失败时不回退到共享 home 目录。插件模式忽略全局 `BILI_USER_DATA_DIR`，避免混用独立 CLI 或其它实例的账号。
+**AstrBot 插件模式**通过 `StarTools.get_data_dir("astrbot_plugin_bilibili_learning_bot")` 绑定数据根，通常为 `AstrBot/data/plugin_data/astrbot_plugin_bilibili_learning_bot/`。绑定发生在业务模块导入前；失败时不回退到共享 home 目录。插件模式忽略全局 `BILI_USER_DATA_DIR`，避免混用其它实例的账号。
 
 | 内容 | 数据根内的位置 |
 |------|------|
@@ -167,21 +167,13 @@ git clone https://github.com/mjy1113451/astrbot_plugin_b-.git
 
 相对输出路径均基于数据根，保留子目录；插件模式拒绝根目录之外的绝对路径、`..` 和链接越界。安装目录仅用于读取代码及资源，不再保存生成产物。
 
-导入 `core.config` / `cli.app` 只读取已有配置，配置缺失时仅生成内存默认值，不创建用户目录、默认配置或密钥。插件在显式启动学习/分析任务时调用 `initialize_config()`，独立 CLI 在进入主菜单时调用 `initialize_cli()`，才创建所需目录与缺失配置；读取已有配置不会覆盖它。终端编码和 colorama 初始化也只在运行 CLI 时执行，不在导入时修改输出流。嵌入调用者需要持久化初始配置时应显式调用 `core.config.initialize_config()`。
-
-**独立 CLI 模式**仍使用 `%LOCALAPPDATA%\BiliLearn`（非 Windows 默认 `~/AppData/Local/BiliLearn`），也可通过 `BILI_USER_DATA_DIR` 明确选择数据根；仅此模式允许显式指定外部绝对导出路径。如需用 CLI 管理插件同一份数据，应先停止插件任务，再将该变量设为插件数据根。终端菜单不会通过聊天指令调用，即使宿主连接着终端也不会默认确认操作。
+导入 `core.config` / `cli.app` 只读取已有配置，配置缺失时仅生成内存默认值，不创建用户目录、默认配置或密钥。插件在显式启动学习/分析任务时调用 `initialize_config()` 才创建所需目录与缺失配置；读取已有配置不会覆盖它。模块导入不会创建目录或修改输出流。嵌入调用者需要持久化初始配置时应显式调用 `core.config.initialize_config()`。
 
 ### 旧数据迁移与备份
 
 升级前先停止插件及 CLI，并备份旧数据和目标目录。**不会自动扫描 home、源码目录或兄弟项目，不会自动导入 Cookie/API Key，也不会反向复制回安装目录。**
 
-首次使用新数据根前，可在终端明确指定**一个旧数据根**（其内包含 `Data/` 或 `KnowledgeBase/` 等目录），并将 `BILI_USER_DATA_DIR` 设为目标插件数据根：
-
-```bash
-# Git Bash / Linux / macOS 示例；请替换为自己的绝对路径。
-BILI_USER_DATA_DIR="/absolute/AstrBot/data/plugin_data/astrbot_plugin_bilibili_learning_bot" \
-  python main.py --migrate-data "/absolute/old/BiliLearn"
-```
+首次使用新数据根前，可将 `BILI_USER_DATA_DIR` 设为目标插件数据根，并通过 `core.user_data.migrate_legacy_data(source)` 编程迁移一个旧数据根（其内包含 `Data/` 或 `KnowledgeBase/` 等目录）；本插件不再提供 `python main.py --migrate-data` 命令行入口。
 
 迁移仅复制固定名单内的用户数据；不覆盖已有文件、不跟随链接、不删除源文件。若目标已有账号、配置或密钥文件，整次迁移会拒绝，避免混合不同账号；因此应在首次 `/bili_start` 或其它业务命令创建配置前完成。旧版 home 私有数据与源码产物分属两个根时，请保持原备份，人工核对后将需要的知识库/导出复制到目标对应子目录，**不要合并不同来源的凭据或删除目标配置以绕过保护**。已有目标配置时应人工审阅迁移，不提供自动字段合并。
 
@@ -219,7 +211,7 @@ BILI_USER_DATA_DIR="/absolute/AstrBot/data/plugin_data/astrbot_plugin_bilibili_l
 
 ```
 astrbot_plugin_b--main/
-├── main.py                 # 插件入口：指令注册、依赖预检、CLI 入口
+├── main.py                 # 插件入口：指令注册、依赖预检
 ├── _conf_schema.json       # AstrBot 面板配置 schema
 ├── metadata.yaml           # 插件元信息（版本 / 兼容范围 / 平台）
 ├── requirements.txt        # 插件专属依赖
@@ -252,8 +244,6 @@ python -m unittest discover -s tests -v
 ```bash
 python -B tests/smoke_runtime_imports.py plugin missing
 python -B tests/smoke_runtime_imports.py plugin existing
-python -B tests/smoke_runtime_imports.py standalone missing
-python -B tests/smoke_runtime_imports.py standalone existing
 ```
 
 此冒烟脚本不由仅测试依赖的 unittest 自动发现；它还验证显式初始化能正常创建所选 profile，并保持已导入的配置字典引用。
@@ -263,7 +253,7 @@ python -B tests/smoke_runtime_imports.py standalone existing
 ## FAQ / 排障
 
 **Q：issue #39 报 `No module named cli`，要安装 `cli` / `utils` 吗？**
-这是插件内部模块路径或源码完整性问题，不是缺少同名 PyPI 依赖；**不要执行 `pip install cli` 或 `pip install utils`**。本修复使用包相对导入并恢复必要的 `utils/`，保留 `python main.py` 的私有命名空间 bootstrap，不向 `sys.path` 注入插件目录。请按安装说明更新完整源码，不要靠修改 `PYTHONPATH` 绕过问题。
+这是插件内部模块路径或源码完整性问题，不是缺少同名 PyPI 依赖；**不要执行 `pip install cli` 或 `pip install utils`**。本修复使用包相对导入并恢复必要的 `utils/`，不向 `sys.path` 注入插件目录。请按安装说明更新完整源码，不要靠修改 `PYTHONPATH` 绕过问题。
 
 **Q：日志仍显示 `3.1.2`，能断定是缓存吗？**
 不能。请在日志指向的**实际安装目录**核对 `main.py` 的 `PLUGIN_VERSION`、`metadata.yaml` 的 `version`，并确认 commit SHA 与下载来源（仓库、分支或压缩包地址）。需据此区分旧包、来源不一致或缓存，不能仅凭版本日志下结论。
@@ -275,7 +265,7 @@ python -B tests/smoke_runtime_imports.py standalone existing
 单元测试使用临时数据及假网络，覆盖插件命名空间、数据根/迁移/链接保护、日志路由和脱敏、AI 资源关闭与取消、短链和下载期间的事件循环心跳。隔离依赖环境验证了真实 CLI/AgentBrain 导入和配置同步，未修改 `sys.path` 或宿主日志等级。尚未完成真实 AstrBot 环境配合 B 站账号及 ASR 模型的端到端（E2E）验证，不代表登录、模型下载、浏览或互动全链路已实测。
 
 **Q：数据存放在哪里？**
-插件模式统一在 AstrBot 的 `data/plugin_data/astrbot_plugin_bilibili_learning_bot/` 下；独立 CLI 使用自己的 `BiliLearn` 数据根或显式 `BILI_USER_DATA_DIR`。知识库、导出和凭据均不再默认写入源码目录。详见“数据存放位置”和“旧数据迁移与备份”。
+数据统一存放在 AstrBot 的 `data/plugin_data/astrbot_plugin_bilibili_learning_bot/` 下。知识库、导出和凭据均不再默认写入源码目录。详见“数据存放位置”和“旧数据迁移与备份”。
 
 **Q：启动后立刻退出，日志报 `ImportError`？**
 检查是否使用了干净的 Python 环境。若 `PYTHONPATH` 指向其他 Python 的 site-packages（例如机器上装了多个 Python），可能加载到版本不匹配的 Pillow 等包。运行前执行 `echo $PYTHONPATH`，为空最稳妥。
@@ -305,13 +295,13 @@ API Key、Cookie 等凭据仅保存在本地，请勿公开分享。
 
 ## English
 
-**Bilibili Learning Bot for AstrBot** — an AI that browses Bilibili's recommendation feed, understands videos, organizes a knowledge base, replies to comments and DMs, and can also run standalone from the CLI.
+**Bilibili Learning Bot for AstrBot** — an AI that browses Bilibili's recommendation feed, understands videos, organizes a knowledge base, and replies to comments and DMs.
 
 - Version is defined in `metadata.yaml` (`version`) and mirrored by `PLUGIN_VERSION` in `main.py`; MIT license, requires AstrBot `>=4.29.1,<5`.
 - Commands: `/bili_start`, `/bili_stop`, `/bili_status`, `/bili_analyze`, `/bili_up_learn`, `/bili_video2html`, `/bili_kb_*`, `/bili_asr`, `/bili_quiet`, `/bili_vision`, `/bili_fast`, `/bili_interest`, `/bili_comment`, `/bili_export`, `/bili_import`, `/bili_reset`, `/bili_login`.
-- In plugin mode, all private data and generated artifacts live below AstrBot's `data/plugin_data/astrbot_plugin_bilibili_learning_bot/`, obtained via `StarTools`; global `BILI_USER_DATA_DIR` is ignored. Standalone CLI keeps its own `%LOCALAPPDATA%\BiliLearn` profile (or explicit `BILI_USER_DATA_DIR`). Relative export paths stay inside that profile.
-- Importing `core.config` / `cli.app` is read-only: missing profiles use in-memory defaults without creating directories, config files or cipher keys. Plugin learning/analysis commands explicitly initialize their profile; standalone CLI initializes at menu startup. Embedding callers can invoke `core.config.initialize_config()` explicitly. Terminal setup also runs only when the CLI is used, not when imported.
-- Legacy data is never discovered or imported automatically. Before initializing a new target, stop all workers, back up both locations, explicitly set `BILI_USER_DATA_DIR` to the target and run `python main.py --migrate-data /absolute/legacy/root`. Only allowlisted data is copied, without overwriting, following links or deleting the source. An existing account/config/key in the target rejects the migration; do not merge unrelated credentials.
+- All private data and generated artifacts live below AstrBot's `data/plugin_data/astrbot_plugin_bilibili_learning_bot/`, obtained via `StarTools`; global `BILI_USER_DATA_DIR` is ignored. Relative export paths stay inside that data root.
+- Importing `core.config` / `cli.app` is read-only: missing profiles use in-memory defaults without creating directories, config files or cipher keys. Plugin learning/analysis commands explicitly initialize their profile via `core.config.initialize_config()`. Embedding callers can invoke `core.config.initialize_config()` explicitly; importing the modules does not create directories or alter output streams.
+- Legacy data is never discovered or imported automatically. Before initializing a new target, stop all workers, back up both locations, explicitly set `BILI_USER_DATA_DIR` to the target and invoke `core.user_data.migrate_legacy_data(source)` programmatically (the `python main.py --migrate-data` CLI entry has been removed). Only allowlisted data is copied, without overwriting, following links or deleting the source. An existing account/config/key in the target rejects the migration; do not merge unrelated credentials.
 - Plugin diagnostics use AstrBot's logger without terminal animation, interactive menus or browser/preview-server startup. AI calls are asynchronous; short-link and download operations run in threads with finite I/O timeouts/retries. Cancelling their await does not terminate an already-running thread or enforce a hard total deadline.
 - Plugin panel settings take effect only when `use_astrbot_config` is enabled and the relevant groups are listed in `apply_sections`.
 - For installation dependency conflicts, verify that `metadata.yaml` and `main.py` report the same version as the installed package and that `requirements.txt` does not redeclare core-provided packages.
@@ -320,7 +310,7 @@ API Key、Cookie 等凭据仅保存在本地，请勿公开分享。
 ### FAQ / Troubleshooting
 
 **Q: Does `No module named cli` mean I should install `cli` or `utils`?**
-No. It indicates an internal module-path or incomplete-source problem, not a missing same-named PyPI dependency. **Do not run `pip install cli` or `pip install utils`.** The issue #39 fix uses package-relative imports and restores necessary `utils/` modules, while preserving the private-namespace bootstrap for `python main.py` without adding the plugin directory to `sys.path`. Update the complete source; do not work around this by changing `PYTHONPATH`.
+No. It indicates an internal module-path or incomplete-source problem, not a missing same-named PyPI dependency. **Do not run `pip install cli` or `pip install utils`.** The issue #39 fix uses package-relative imports and restores necessary `utils/` modules without adding the plugin directory to `sys.path`. Update the complete source; do not work around this by changing `PYTHONPATH`.
 
 **Q: Do logs showing `3.1.2` prove a cache problem?**
 No. In the **actual installation directory** identified by the logs, compare `main.py`'s `PLUGIN_VERSION` with `metadata.yaml`'s `version`, and verify the commit SHA and download source (repository, branch or archive URL). Use that evidence to distinguish an old package, a source mismatch or caching; the version log alone is insufficient.

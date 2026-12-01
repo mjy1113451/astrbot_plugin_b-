@@ -768,8 +768,3 @@ async def main():
         log("待机模式已停止", "INFO")
     except Exception as e:
         log_exception("待机模式运行失败", e)
-
-if __name__ == '__main__':
-    if os.name == 'nt':
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-    asyncio.run(main())

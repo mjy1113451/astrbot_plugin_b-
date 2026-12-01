@@ -15,10 +15,3 @@ def configure_plugin(root):
         raise RuntimeError("Plugin data directory is already bound for this package")
     plugin_mode = True
     data_root = resolved
-
-
-def configure_standalone():
-    global plugin_mode
-    if data_root is not None:
-        raise RuntimeError("Cannot switch an initialized plugin to standalone mode")
-    plugin_mode = False
